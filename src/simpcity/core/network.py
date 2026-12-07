@@ -1,5 +1,8 @@
 import logging
+import time
 from http.cookiejar import MozillaCookieJar
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import httpx
 from bs4 import BeautifulSoup
@@ -51,3 +54,64 @@ class Network(metaclass=SingletonMeta):
         except Exception as e:
             self._logger.exception(e)
             return None
+
+    async def download(
+            self,
+            url: str,
+            destination: Path,
+            temp_path: Path,
+            **kwargs
+    ) -> tuple[float | int, int]:
+        if destination.exists():
+            return 0, 0
+
+        downloaded_bytes = 0
+        temp_file_path = None
+        time_started = time.time()
+
+        temp_path.mkdir(parents=True, exist_ok=True)
+
+        for attempt in range(5):
+            try:
+                with NamedTemporaryFile(
+                    delete=False,
+                    suffix=destination.suffix,
+                    dir=temp_path,
+                    mode="wb",
+                ) as temp_file:
+                    temp_file_path = Path(temp_file.name)
+
+                    async with self._client.stream("GET", url, **kwargs) as response:
+                        response.raise_for_status()
+
+                        async for chunk in response.aiter_bytes(1024):
+                            if chunk:
+                                temp_file.write(chunk)
+                                downloaded_bytes += len(chunk)
+
+                if (
+                    temp_file_path
+                    and temp_file_path.exists()
+                    and not destination.exists()
+                ):
+                    time_taken = time.time() - time_started
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    temp_file_path.replace(destination)
+
+                    return time_taken, downloaded_bytes
+
+            except Exception as e:
+                if attempt == 5:
+                    self._logger.error(e)
+                    break
+
+                else:
+                    self._logger.warning(
+                        f"({response.status_code}) attempt {attempt}/5 for {url}"
+                    )
+
+            finally:
+                if temp_file_path:
+                    temp_file_path.unlink(missing_ok=True)
+
+        return 0, 0

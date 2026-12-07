@@ -1,14 +1,20 @@
 import asyncio
+import base64
 import logging
+from datetime import datetime
+from urllib.parse import urlparse, parse_qs
 
 from bs4 import BeautifulSoup
+from tldextract import tldextract
 
 from simpcity.core.events import Events
 from simpcity.core.metadata import Metadata
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.config import Config
-from simpcity.shared.models import Creator, EventType
+from simpcity.shared.models import Creator, EventType, Author, Post
+from simpcity.support.domain import Domain
+from simpcity.support.goonbox import Goonbox
 
 
 class Simpcity:
@@ -18,8 +24,15 @@ class Simpcity:
         self._tasks = Tasks()
         self._config = Config()
         self._network = Network()
+        self._lock = asyncio.Lock()
 
         self.metadata_objs: dict[int, Metadata] = {}
+
+        self._domains: dict[type, Domain] = {}
+        self._domain_map = {
+            "goonbox": Goonbox,
+            "cuckcapital": Goonbox,
+        }
 
     async def run(self):
         await self._tasks.run_all([
@@ -32,9 +45,16 @@ class Simpcity:
             await asyncio.sleep(5.0)
 
         def get_max_page_num() -> int:
-            if not page: return 1
+            if not isinstance(page, BeautifulSoup):
+                return 1
 
-            return 1
+            page_navs = page.select("li.pageNav-page")
+
+            try:
+                return int(page_navs[-1].text)
+
+            except (AttributeError, IndexError):
+                return 1
 
         if self._config.creator_metadata:
             metadata = Metadata(creator)
@@ -67,6 +87,7 @@ class Simpcity:
             self._logger.warning(f"failed to get {key} in {creator.url}/page-{page_num}")
 
         post_elements = page.select("article.message--post")
+        posts: dict[Post, set[str]] = {}
 
         for post_element in post_elements:
             user_element = post_element.select_one("div.message-cell--user")
@@ -112,4 +133,115 @@ class Simpcity:
                 log_fail("a.username.data-user-id")
                 continue
 
-            print(author_name, author_id, author_url)
+            # get posted time
+            timestamp_element = main_element.select_one("time.u-dt")
+
+            if not timestamp_element:
+                log_fail("time.u-dt")
+                continue
+
+            timestamp_string = timestamp_element.get("data-timestamp")
+
+            if not isinstance(timestamp_string, str):
+                log_fail("time.u-dt.data-timestamp")
+                continue
+
+            try:
+                timestamp = int(timestamp_string)
+            except ValueError:
+                log_fail("time.u-dt.data-timestamp")
+                continue
+
+            # get post id
+            content_element = main_element.select_one("div.message-userContent")
+
+            if not content_element:
+                log_fail("div.message-userContent")
+                continue
+
+            post_id_string = content_element.get("data-lb-id")
+
+            if not isinstance(post_id_string, str):
+                log_fail("div.message-userContent.data-lb-id")
+                continue
+
+            try:
+                post_id = int(post_id_string.split("-")[-1])
+
+            except ValueError:
+                log_fail("div.message-userContent.data-lb-id")
+                continue
+
+            # get all urls in content
+            urls = set()
+
+            external_url_elements = main_element.select("a.link.link--external")
+            for external_url_element in external_url_elements:
+                href = external_url_element.get("href")
+
+                if not isinstance(href, str):
+                    continue
+
+                if (
+                    "goonbox.cr/img/" in href
+                    and (img := external_url_element.find("img"))
+                    and (src := img.get("src"))
+                    and "/panda/" not in src
+                    and isinstance(src, str)
+                ):
+                    urls.add(src.replace(".md", ""))
+                    continue
+
+                if "/redirect/" in href:
+                    parsed = urlparse(href)
+                    params = parse_qs(parsed.query)
+                    encoded = params["to"][0]
+                    encoded += "=" * (-len(encoded) % 4)
+                    decoded = base64.b64decode(encoded).decode("utf-8")
+
+                    if decoded != "":
+                        urls.add(decoded)
+                        continue
+
+                urls.add(href)
+
+            if not urls:
+                continue
+
+            posted = datetime.fromtimestamp(timestamp)
+            path = creator.path / posted.strftime("%Y/%m - %B")
+            post_url = creator.url + post_id_string
+
+            author = Author(
+                id=author_id,
+                name=author_name,
+                url=author_url,
+            )
+            post = Post(
+                id=post_id,
+                url=post_url,
+                posted=posted,
+                author=author,
+                path=path,
+            )
+            posts[post] = urls
+
+            await self._handle_post(creator, post, urls)
+
+    async def _handle_post(self, creator: Creator, post: Post, urls: set[str]) -> None:
+        for url in urls:
+            extracted = tldextract.extract(url)
+            domain_type = self._domain_map.get(extracted.domain)
+
+            if not domain_type:
+                continue
+
+            async with self._lock:
+                if domain_type not in self._domains:
+                    domain = domain_type()
+                    self._domains[domain_type] = domain
+
+                else:
+                    domain = self._domains[domain_type]
+
+            await self._tasks.run(domain.add_url(url, creator, post))

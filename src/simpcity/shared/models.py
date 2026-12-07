@@ -1,8 +1,6 @@
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-
-from bs4 import BeautifulSoup
-
 
 @dataclass(frozen=True)
 class Creator:
@@ -15,6 +13,15 @@ class Creator:
 class Author:
     id: int
     name: str
+    url: str
+
+@dataclass(frozen=True)
+class Post:
+    id: int
+    url: str
+    posted: datetime
+    author: Author
+    path: Path
 
 class EventType:
     pass
