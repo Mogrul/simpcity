@@ -26,7 +26,7 @@ class Domain(metaclass=SingletonMeta):
     ) -> None:
         pass
 
-    async def file(
+    async def _file(
             self,
             url: str,
             creator: Creator,
@@ -36,7 +36,7 @@ class Domain(metaclass=SingletonMeta):
     ) -> None:
         pass
 
-    async def album(
+    async def _album(
             self,
             url: str,
             creator: Creator,

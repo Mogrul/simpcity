@@ -25,16 +25,16 @@ class Goonbox(Domain):
             post: Post,
     ) -> None:
         if "cuckcapital.cr" in url or "/img/" in url:
-            await self.file(url, creator, post)
+            await self._file(url, creator, post)
             return
 
         if "/a/" in url:
-            await self.album(url, creator, post)
+            await self._album(url, creator, post)
             return
 
         self._logger.warning(f"unsupported url type: {url}")
 
-    async def file(
+    async def _file(
             self,
             url: str,
             creator: Creator,
@@ -105,7 +105,7 @@ class Goonbox(Domain):
             )
         ))
 
-    async def album(
+    async def _album(
             self,
             url: str,
             creator: Creator,
@@ -167,7 +167,7 @@ class Goonbox(Domain):
 
         sorted_image_urls = sorted(image_urls)
         await self._tasks.run_all([
-            self.file(
+            self._file(
                 url=image_url,
                 creator=creator,
                 post=post,

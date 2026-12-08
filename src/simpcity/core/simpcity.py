@@ -206,6 +206,17 @@ class Simpcity:
 
                 urls.add(href)
 
+            # add embeds to urls
+            iframe_elements = main_element.select("iframe.saint-iframe")
+            for iframe_element in iframe_elements:
+                if (
+                    not (src := iframe_element.get("src"))
+                    or not isinstance(src, str)
+                ):
+                    continue
+
+                urls.add(src)
+
             if not urls:
                 continue
 
