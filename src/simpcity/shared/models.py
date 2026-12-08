@@ -24,4 +24,13 @@ class Post:
     path: Path
 
 class EventType:
-    pass
+    @dataclass(frozen=True)
+    class DownloadSuccess:
+        file_id: str
+        file_path: Path
+        creator: Creator
+        post: Post
+        downloaded_bytes: int
+        time_taken: float | int
+        download_url: str
+        original_url: str

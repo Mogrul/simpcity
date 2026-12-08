@@ -1,8 +1,8 @@
 import asyncio
 import logging
-from asyncio import Task
 from pathlib import Path
 
+from simpcity.core.events import Events
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.metaclasses import SingletonMeta
@@ -16,6 +16,7 @@ class Domain(metaclass=SingletonMeta):
         self._semaphore = asyncio.Semaphore(threads)
         self._network = Network()
         self._tasks = Tasks()
+        self._events = Events()
 
     async def add_url(
             self,
@@ -30,6 +31,7 @@ class Domain(metaclass=SingletonMeta):
             url: str,
             creator: Creator,
             post: Post,
+            original_url: str | None = None,
             index: int = 0,
     ) -> None:
         pass

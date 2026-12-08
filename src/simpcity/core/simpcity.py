@@ -72,6 +72,9 @@ class Simpcity:
         max_page_num = get_max_page_num()
 
         for page_num in range(2, max_page_num + 1):
+            if page_num < 23:
+                continue
+
             await sleep()
             page = await self._network.get(creator.url + f"/page-{page_num}")
 

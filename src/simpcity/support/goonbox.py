@@ -2,7 +2,7 @@ from json import JSONDecodeError
 from pathlib import Path
 from urllib.parse import urlparse
 
-from simpcity.shared.models import Creator, Post
+from simpcity.shared.models import Creator, Post, EventType
 from simpcity.shared.util import get_file_id, get_file_path
 from simpcity.support.domain import Domain
 
@@ -24,12 +24,8 @@ class Goonbox(Domain):
             creator: Creator,
             post: Post,
     ) -> None:
-        if "cuckcapital.cr" in url:
+        if "cuckcapital.cr" in url or "/img/" in url:
             await self.file(url, creator, post)
-            return
-
-        if "/img/" in url:
-            await self._signed_file(url, creator, post)
             return
 
         if "/a/" in url:
@@ -43,16 +39,49 @@ class Goonbox(Domain):
             url: str,
             creator: Creator,
             post: Post,
+            original_url: str | None = None,
             index: int = 0,
     ) -> None:
         parsed = urlparse(url)
-        original_filename = Path(parsed.path.split("/")[-1])
+
+        if "/img/" in url:
+            # signed URL - JSON request required
+            url_id = parsed.path.split("/")[-1]
+
+            async with self._semaphore:
+                response = await self._network.get(
+                    url=self._api_url + f"/images/{url_id}",
+                    headers=self._headers,
+                )
+
+            if not response:
+                return
+
+            try:
+                data = response.json()
+
+            except JSONDecodeError:
+                return
+
+            if (
+                    not (image := data.get("image"))
+                    or not (download_url := image.get("original_url"))
+                    or not (original_filename := image.get("original_filename"))
+            ):
+                return
+
+            original_filename = Path(original_filename)
+
+        else:
+            original_filename = Path(parsed.path.split("/")[-1])
+            download_url = url
+
         file_id = get_file_id(original_filename, index)
         file_path = get_file_path(file_id, original_filename.suffix, post.posted, post.path)
 
         async with self._semaphore:
             time_taken, downloaded_bytes = await self._network.download(
-                url,
+                url=download_url,
                 destination=file_path,
                 temp_path=creator.path / ".temp",
                 headers=self._headers,
@@ -62,6 +91,19 @@ class Goonbox(Domain):
             return
 
         self._log_download(file_path, downloaded_bytes, time_taken)
+        await self._events.publish(EventType.DownloadSuccess(
+            file_id=file_id,
+            file_path=file_path,
+            creator=creator,
+            post=post,
+            downloaded_bytes=downloaded_bytes,
+            time_taken=time_taken,
+            download_url=download_url,
+            original_url=(
+                url if original_url is None
+                else original_url
+            )
+        ))
 
     async def album(
             self,
@@ -125,55 +167,12 @@ class Goonbox(Domain):
 
         sorted_image_urls = sorted(image_urls)
         await self._tasks.run_all([
-            self.file(image_url, creator, post, index)
+            self.file(
+                url=image_url,
+                creator=creator,
+                post=post,
+                original_url=url,
+                index=index
+            )
             for index, image_url in enumerate(sorted_image_urls)
         ])
-
-    async def _signed_file(
-            self,
-            url: str,
-            creator: Creator,
-            post: Post,
-            index: int = 0,
-    ) -> None:
-        parsed = urlparse(url)
-        url_id = parsed.path.split("/")[-1]
-
-        async with self._semaphore:
-            response = await self._network.get(
-                url=self._api_url + f"/images/{url_id}",
-                headers=self._headers,
-            )
-
-        if not response:
-            return
-
-        try:
-            data = response.json()
-
-        except JSONDecodeError:
-            return
-
-        if (
-            not (image := data.get("image"))
-            or not (url := image.get("original_url"))
-            or not (original_filename := image.get("original_filename"))
-        ):
-            return
-
-        original_filename = Path(original_filename)
-        file_id = get_file_id(original_filename, index)
-        file_path = get_file_path(file_id, original_filename.suffix, post.posted, post.path)
-
-        async with self._semaphore:
-            time_taken, downloaded_bytes = await self._network.download(
-                url,
-                destination=file_path,
-                temp_path=creator.path / ".temp",
-                headers=self._headers,
-            )
-
-        if downloaded_bytes <= 0:
-            return
-
-        self._log_download(file_path, downloaded_bytes, time_taken)

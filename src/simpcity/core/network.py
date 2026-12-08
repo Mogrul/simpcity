@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from http.cookiejar import MozillaCookieJar
@@ -40,6 +41,9 @@ class Network(metaclass=SingletonMeta):
             response.raise_for_status()
             return response
 
+        except RuntimeError:
+            return None
+
         except Exception as e:
             self._logger.exception(e)
             return None
@@ -50,6 +54,9 @@ class Network(metaclass=SingletonMeta):
             self._logger.debug(f"POST ({response.status_code}): {response.request.url}")
             response.raise_for_status()
             return response
+
+        except RuntimeError:
+            return None
 
         except Exception as e:
             self._logger.exception(e)
@@ -101,14 +108,15 @@ class Network(metaclass=SingletonMeta):
                     return time_taken, downloaded_bytes
 
             except Exception as e:
-                if attempt == 5:
+                if attempt + 1 == 5:
                     self._logger.error(e)
                     break
 
                 else:
                     self._logger.warning(
-                        f"({response.status_code}) attempt {attempt}/5 for {url}"
+                        f"attempt {attempt + 1}/5 for {url}"
                     )
+                    await asyncio.sleep(0.5 * attempt + 1)
 
             finally:
                 if temp_file_path:
