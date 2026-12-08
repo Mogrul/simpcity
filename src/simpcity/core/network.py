@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import httpx
+from bs4 import BeautifulSoup
 
 from simpcity.core.events import Events
 from simpcity.core.tasks import Tasks
@@ -59,6 +60,14 @@ class Network(metaclass=SingletonMeta):
 
         except JSONDecodeError:
             return None
+
+    async def get_page(self, url: str, **kwargs) -> BeautifulSoup | None:
+        response = await self.get(url, **kwargs)
+
+        if not response:
+            return None
+
+        return BeautifulSoup(response.content, "html.parser")
 
     async def post(self, url: str, **kwargs) -> httpx.Response | None:
         try:

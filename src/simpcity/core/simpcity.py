@@ -62,25 +62,23 @@ class Simpcity:
             self.metadata_objs[creator.id] = metadata
 
 
-        page = await self._network.get(creator.url)
+        page = await self._network.get_page(creator.url)
 
         if not page:
             await sleep()
             return
 
-        page = BeautifulSoup(page.content, "html.parser")
         await self._tasks.run(self._parse_page(creator, page, page_num=1))
         max_page_num = get_max_page_num()
 
         for page_num in range(2, max_page_num + 1):
             await sleep()
-            page = await self._network.get(creator.url + f"/page-{page_num}")
+            page = await self._network.get_page(creator.url + f"/page-{page_num}")
 
             if not page:
                 await sleep()
                 continue
 
-            page = BeautifulSoup(page.content, "html.parser")
             await self._tasks.run(self._parse_page(creator, page, page_num))
 
     async def _parse_page(self, creator: Creator, page: BeautifulSoup, page_num: int) -> None:
