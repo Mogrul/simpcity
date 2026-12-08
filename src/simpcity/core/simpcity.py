@@ -15,6 +15,7 @@ from simpcity.shared.config import Config
 from simpcity.shared.models import Creator, Author, Post
 from simpcity.support.bunkr import Bunkr
 from simpcity.support.domain import Domain
+from simpcity.support.filester import Filester
 from simpcity.support.goonbox import Goonbox
 from simpcity.support.turbo import Turbo
 
@@ -36,6 +37,7 @@ class Simpcity:
             "cuckcapital": Goonbox,
             "turbo": Turbo,
             "bunkr": Bunkr,
+            "filester": Filester,
         }
 
     async def run(self):
@@ -77,9 +79,6 @@ class Simpcity:
         await self._tasks.run(self._parse_page(creator, page, page_num=1))
 
         for page_num in range(2, max_page_num + 1):
-            if page_num < 10:
-                continue
-
             await sleep()
             page = await self._network.get_page(creator.url + f"/page-{page_num}")
 
