@@ -46,7 +46,7 @@ class Network(metaclass=SingletonMeta):
             return None
 
         except Exception as e:
-            self._logger.exception(e)
+            self._logger.error(e)
             return None
 
     async def get_json(self, url: str, **kwargs) -> dict | None:
@@ -80,7 +80,7 @@ class Network(metaclass=SingletonMeta):
             return None
 
         except Exception as e:
-            self._logger.exception(e)
+            self._logger.error(e)
             return None
 
     async def post_json(self, url: str, **kwargs) -> dict | None:

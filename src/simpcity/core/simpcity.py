@@ -13,8 +13,10 @@ from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.config import Config
 from simpcity.shared.models import Creator, Author, Post
+from simpcity.support.bunkr import Bunkr
 from simpcity.support.domain import Domain
 from simpcity.support.goonbox import Goonbox
+from simpcity.support.turbo import Turbo
 
 
 class Simpcity:
@@ -32,6 +34,8 @@ class Simpcity:
         self._domain_map = {
             "goonbox": Goonbox,
             "cuckcapital": Goonbox,
+            "turbo": Turbo,
+            "bunkr": Bunkr,
         }
 
     async def run(self):
@@ -61,17 +65,21 @@ class Simpcity:
             await metadata.connect()
             self.metadata_objs[creator.id] = metadata
 
-
         page = await self._network.get_page(creator.url)
 
         if not page:
             await sleep()
             return
 
-        await self._tasks.run(self._parse_page(creator, page, page_num=1))
         max_page_num = get_max_page_num()
+        self._logger.info(f"getting {max_page_num} page/s for {creator.name}")
+        self._logger.info(f"found page 1 for {creator.name}")
+        await self._tasks.run(self._parse_page(creator, page, page_num=1))
 
         for page_num in range(2, max_page_num + 1):
+            if page_num < 10:
+                continue
+
             await sleep()
             page = await self._network.get_page(creator.url + f"/page-{page_num}")
 
@@ -79,6 +87,7 @@ class Simpcity:
                 await sleep()
                 continue
 
+            self._logger.info(f"found page {page_num} for {creator.name}")
             await self._tasks.run(self._parse_page(creator, page, page_num))
 
     async def _parse_page(self, creator: Creator, page: BeautifulSoup, page_num: int) -> None:
