@@ -37,7 +37,7 @@ class Turbo(Domain):
         url_id = parsed.path.split("/")[-1]
 
         async with self._semaphore:
-            response = await self._network.get(
+            data = await self._network.get(
                 url=self._api_url + "/sign",
                 params={
                     "v": url_id,
@@ -45,13 +45,7 @@ class Turbo(Domain):
                 }
             )
 
-        if not response:
-            return
-
-        try:
-            data = response.json()
-
-        except JSONDecodeError:
+        if not data:
             return
 
         if (

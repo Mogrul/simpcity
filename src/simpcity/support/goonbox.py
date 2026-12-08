@@ -49,18 +49,12 @@ class Goonbox(Domain):
             url_id = parsed.path.split("/")[-1]
 
             async with self._semaphore:
-                response = await self._network.get(
+                data = await self._network.get(
                     url=self._api_url + f"/images/{url_id}",
                     headers=self._headers,
                 )
 
-            if not response:
-                return
-
-            try:
-                data = response.json()
-
-            except JSONDecodeError:
+            if not data:
                 return
 
             if (
@@ -115,19 +109,13 @@ class Goonbox(Domain):
         url_id = parsed.path.split("/")[-1]
 
         async with self._semaphore:
-            response = await self._network.get(
+            data = await self._network.get(
                 url=self._api_url + f"/albums/{url_id}/images",
                 params={"page": 1},
                 headers=self._headers,
             )
 
-        if not response:
-            return
-
-        try:
-            data = response.json()
-
-        except JSONDecodeError:
+        if not data:
             return
 
         image_urls: set[str] = set()

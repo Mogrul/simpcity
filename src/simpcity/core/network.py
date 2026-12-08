@@ -2,6 +2,7 @@ import asyncio
 import logging
 import time
 from http.cookiejar import MozillaCookieJar
+from json import JSONDecodeError
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -47,6 +48,18 @@ class Network(metaclass=SingletonMeta):
             self._logger.exception(e)
             return None
 
+    async def get_json(self, url: str, **kwargs) -> dict | None:
+        response = await self.get(url, **kwargs)
+
+        if not response:
+            return None
+
+        try:
+            return response.json()
+
+        except JSONDecodeError:
+            return None
+
     async def post(self, url: str, **kwargs) -> httpx.Response | None:
         try:
             response = await self._client.post(url, **kwargs)
@@ -59,6 +72,18 @@ class Network(metaclass=SingletonMeta):
 
         except Exception as e:
             self._logger.exception(e)
+            return None
+
+    async def post_json(self, url: str, **kwargs) -> dict | None:
+        response = await self.post(url, **kwargs)
+
+        if not response:
+            return None
+
+        try:
+            return response.json()
+
+        except JSONDecodeError:
             return None
 
     async def download(
