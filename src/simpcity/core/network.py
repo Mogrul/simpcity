@@ -6,7 +6,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import httpx
-from bs4 import BeautifulSoup
 
 from simpcity.core.events import Events
 from simpcity.core.tasks import Tasks

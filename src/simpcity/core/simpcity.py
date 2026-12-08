@@ -12,7 +12,7 @@ from simpcity.core.metadata import Metadata
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.config import Config
-from simpcity.shared.models import Creator, EventType, Author, Post
+from simpcity.shared.models import Creator, Author, Post
 from simpcity.support.domain import Domain
 from simpcity.support.goonbox import Goonbox
 
