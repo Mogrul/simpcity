@@ -23,7 +23,7 @@ class Bunkr(Domain):
             creator: Creator,
             post: Post,
     ) -> None:
-        if "/v/" in url or "/f/" in url:
+        if "/v/" in url or "/f/" in url or "/cdn" in url:
             await self._file(url, creator, post)
             return
 
