@@ -1,5 +1,6 @@
 import asyncio
 
+from simpcity.core.duplicates import Duplicates
 from simpcity.core.events import Events
 from simpcity.core.network import Network
 from simpcity.core.simpcity import Simpcity
@@ -18,6 +19,12 @@ async def main() -> None:
 
     try:
         await simpcity.run()
+        await tasks.wait()
+
+        for creator, metadata in simpcity.creators:
+            duplicates = Duplicates(creator, metadata)
+            await duplicates.search()
+
         await tasks.wait()
 
     finally:

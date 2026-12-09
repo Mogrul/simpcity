@@ -7,6 +7,7 @@ from urllib.parse import urlparse, parse_qs
 from bs4 import BeautifulSoup
 from tldextract import tldextract
 
+from simpcity.core.duplicates import Duplicates
 from simpcity.core.events import Events
 from simpcity.core.metadata import Metadata
 from simpcity.core.network import Network
@@ -30,6 +31,7 @@ class Simpcity:
         self._lock = asyncio.Lock()
 
         self.metadata_objs: dict[int, Metadata] = {}
+        self.creators: list[tuple[Creator, Metadata | None]] = []
 
         self._domains: dict[type, Domain] = {}
         self._domain_map = {
@@ -62,10 +64,15 @@ class Simpcity:
             except (AttributeError, IndexError):
                 return 1
 
+        metadata = None
+
         if self._config.creator_metadata:
             metadata = Metadata(creator)
             await metadata.connect()
             self.metadata_objs[creator.id] = metadata
+
+        async with self._lock:
+            self.creators.append((creator, metadata))
 
         page = await self._network.get_page(creator.url)
 
@@ -76,7 +83,7 @@ class Simpcity:
         max_page_num = get_max_page_num()
         self._logger.info(f"getting {max_page_num} page/s for {creator.name}")
         self._logger.info(f"found page 1 for {creator.name}")
-        await self._tasks.run(self._parse_page(creator, page, page_num=1))
+        await self._tasks.run(self._parse_page(creator, page, page_num=1, metadata=metadata))
 
         for page_num in range(2, max_page_num + 1):
             await sleep()
@@ -87,9 +94,15 @@ class Simpcity:
                 continue
 
             self._logger.info(f"found page {page_num} for {creator.name}")
-            await self._tasks.run(self._parse_page(creator, page, page_num))
+            await self._tasks.run(self._parse_page(creator, page, page_num, metadata))
 
-    async def _parse_page(self, creator: Creator, page: BeautifulSoup, page_num: int) -> None:
+    async def _parse_page(
+            self,
+            creator: Creator,
+            page: BeautifulSoup,
+            page_num: int,
+            metadata: Metadata | None = None,
+    ) -> None:
         def log_fail(key: str) -> None:
             self._logger.warning(f"failed to get {key} in {creator.url}/page-{page_num}")
 
@@ -196,8 +209,7 @@ class Simpcity:
                     and "/panda/" not in src
                     and isinstance(src, str)
                 ):
-                    urls.add(src.replace(".md", ""))
-                    continue
+                    href = src.replace(".md", "")
 
                 if "/redirect/" in href:
                     parsed = urlparse(href)
@@ -207,8 +219,16 @@ class Simpcity:
                     decoded = base64.b64decode(encoded).decode("utf-8")
 
                     if decoded != "":
-                        urls.add(decoded)
-                        continue
+                        href = decoded
+
+                if not href:
+                    continue
+
+                if (
+                    metadata
+                    and await metadata.is_duplicate_url(href)
+                ):
+                    continue
 
                 urls.add(href)
 
@@ -218,6 +238,12 @@ class Simpcity:
                 if (
                     not (src := iframe_element.get("src"))
                     or not isinstance(src, str)
+                ):
+                    continue
+
+                if (
+                    metadata
+                    and await metadata.is_duplicate_url(src)
                 ):
                     continue
 

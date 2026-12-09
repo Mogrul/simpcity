@@ -49,7 +49,7 @@ class Goonbox(Domain):
             url_id = parsed.path.split("/")[-1]
 
             async with self._semaphore:
-                data = await self._network.get(
+                data = await self._network.get_json(
                     url=self._api_url + f"/images/{url_id}",
                     headers=self._headers,
                 )

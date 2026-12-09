@@ -1,7 +1,9 @@
 import asyncio
 import json
 import logging
+from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 import aiosqlite
 
@@ -21,6 +23,9 @@ class Metadata:
         self._database_path = creator.path / "metadata.db"
         self._session_added_authors = set()
         self._session_added_posts = set()
+
+        self._downloaded_original_urls: dict[str, str] = {}
+        self._duplicates: dict[str, set[str]] = defaultdict(set)
 
         self._add_json()
         self._events.subscribe(EventType.DownloadSuccess, self._on_download)
@@ -46,11 +51,14 @@ class Metadata:
             return
 
         connection = await aiosqlite.connect(self._database_path)
+        connection.row_factory = aiosqlite.Row
         await connection.execute("PRAGMA foreign_keys=ON")
         self._logger.debug("connected to database")
 
         self._connection = connection
         await self._add_tables()
+        self._downloaded_original_urls = await self._get_downloaded_original_urls()
+        await self._load_duplicates()
 
     async def close(self) -> None:
         if not self._connection:
@@ -58,6 +66,40 @@ class Metadata:
 
         self._logger.debug("closing connection")
         await self._connection.close()
+
+    async def add_duplicate(self, path: Path) -> None:
+        file_name = path.with_suffix("").name
+        file_id = file_name.split(" ")[-1]
+        original_url = self._downloaded_original_urls.get(file_id)
+
+        if not original_url:
+            return
+
+        query = """
+            INSERT INTO duplicates (
+                original_url,
+                download_ids,
+                added
+            ) VALUES (?, ?, ?)
+            ON CONFLICT (original_url) DO UPDATE SET
+                download_ids = excluded.download_ids
+        """
+
+        async with self._lock:
+            self._duplicates[original_url].add(file_id)
+            file_ids = self._duplicates[original_url]
+            now = datetime.now(tz=timezone.utc)
+
+            await self._connection.execute(query, (
+                original_url,
+                json.dumps(list(file_ids)),
+                now.isoformat(),
+            ))
+            await self._connection.commit()
+
+    async def is_duplicate_url(self, url: str) -> bool:
+        async with self._lock:
+            return url in self._duplicates
 
     async def _add_tables(self) -> None:
         if not self._connection:
@@ -90,11 +132,49 @@ class Metadata:
                 original_url TEXT NOT NULL,
                 added TEXT NOT NULL
             );
+            
+            CREATE TABLE IF NOT EXISTS duplicates (
+                original_url TEXT PRIMARY KEY,
+                download_ids TEXT DEFAULT '[]',
+                added TEXT NOT NULL
+            );
         """
 
         async with self._lock:
             await self._connection.executescript(script)
             await self._connection.commit()
+
+    async def _get_downloaded_original_urls(self) -> dict:
+        if not self._connection:
+            return {}
+
+        downloaded = {}
+        query = "SELECT * FROM downloads"
+        async with self._lock:
+            cursor = await self._connection.execute(query)
+            rows = await cursor.fetchall()
+
+            for row in rows:
+                downloaded[row["id"]] = row["original_url"]
+
+        self._logger.debug(f"loaded {len(downloaded)} downloaded files to cache")
+
+        return downloaded
+
+    async def _load_duplicates(self) -> None:
+        if not self._connection:
+            return
+
+        query = "SELECT * FROM duplicates"
+        async with self._lock:
+            cursor = await self._connection.execute(query)
+            rows = await cursor.fetchall()
+
+            for row in rows:
+                for download_id in json.loads(row["download_ids"]):
+                    self._duplicates[row["original_url"]].add(download_id)
+
+        self._logger.debug(f"loaded {len(self._duplicates)} duplicate urls to cache")
 
     async def _add_author(self, author: Author, added: datetime) -> None:
         if not self._connection:
@@ -198,12 +278,14 @@ class Metadata:
                 await self._add_post(event.post, now)
                 self._session_added_posts.add(event.post.id)
 
-        await self._add_download(
-            file_id=event.file_id,
-            post_id=event.post.id,
-            downloaded_bytes=event.downloaded_bytes,
-            time_taken=round(event.time_taken, 3),
-            download_url=event.download_url,
-            original_url=event.original_url,
-            added=now,
-        )
+            await self._add_download(
+                file_id=event.file_id,
+                post_id=event.post.id,
+                downloaded_bytes=event.downloaded_bytes,
+                time_taken=round(event.time_taken, 3),
+                download_url=event.download_url,
+                original_url=event.original_url,
+                added=now,
+            )
+
+            self._downloaded_original_urls[event.file_id] = event.original_url
