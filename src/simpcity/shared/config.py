@@ -37,13 +37,6 @@ def _get_args() -> Namespace:
     )
 
     parser.add_argument(
-        "--db-file",
-        type=Path,
-        default=Path("simpcity.db"),
-        help="simpcity metadata db file"
-    )
-
-    parser.add_argument(
         "urls",
         nargs="+",
         metavar="URL",
@@ -59,7 +52,6 @@ class Config(metaclass=SingletonMeta):
         self.debug: bool = args.debug
         self.download_dir: Path = args.download_dir
         self.cookies_file: Path = args.cookies_file
-        self.db_file: Path = args.db_file
         self.creator_metadata: bool = args.creator_metadata
         self.creators = self._get_creators(args.urls)
 
