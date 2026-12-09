@@ -133,3 +133,13 @@ uv run python -m simpcity https://example/thread --cookies-file ./session/cookie
 - **Package manager:** [uv](https://docs.astral.sh/uv/)
 - **Language:** Python
 
+## License
+
+This project is licensed under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+
+You are free to use, modify, and redistribute this software
+for non-commercial purposes.
+
+Commercial use is strictly prohibited.
+
