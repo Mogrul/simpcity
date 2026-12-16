@@ -43,6 +43,20 @@ def _get_args() -> Namespace:
         help="simpcity thread urls"
     )
 
+    parser.add_argument(
+        "--ffmpeg-file",
+        type=Path,
+        default=None,
+        help="path to ffmpeg executable"
+    )
+
+    parser.add_argument(
+        "--ffprobe-file",
+        type=Path,
+        default=None,
+        help="path to ffprobe executable"
+    )
+
     return parser.parse_args()
 
 class Config(metaclass=SingletonMeta):
@@ -53,6 +67,8 @@ class Config(metaclass=SingletonMeta):
         self.download_dir: Path = args.download_dir
         self.cookies_file: Path = args.cookies_file
         self.creator_metadata: bool = args.creator_metadata
+        self.ffmpeg_file: Path = args.ffmpeg_file
+        self.ffprobe_file: Path = args.ffprobe_file
         self.creators = self._get_creators(args.urls)
 
         self._verify()
