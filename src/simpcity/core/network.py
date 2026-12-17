@@ -147,9 +147,7 @@ class Network:
                             downloaded_bytes += len(chunk)
 
                 destination.parent.mkdir(parents=True, exist_ok=True)
-
                 temp_filepath.replace(destination)
-
                 finish_time = time.monotonic() - start_time
 
                 return finish_time, downloaded_bytes

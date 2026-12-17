@@ -1,5 +1,6 @@
 import asyncio
 
+from simpcity.core.hashing import Hashing
 from simpcity.core.network import Network
 from simpcity.core.simpcity import SimpCity
 from simpcity.core.tasks import Tasks
@@ -12,9 +13,11 @@ async def main() -> None:
     configure_logger(args.debug)
     tasks = Tasks()
     network = Network(args.cookies_file)
+    hashing = Hashing()
     simpcity = SimpCity(
         tasks=tasks,
         network=network,
+        hashing=hashing,
         download_folder=args.download_folder,
         creators=args.creators,
     )

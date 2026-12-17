@@ -9,6 +9,7 @@ class Creator:
     name: str
     path: Path
     url: str
+    content_url: str | None = None
 
 @dataclass(frozen=True)
 class Author:
@@ -21,5 +22,4 @@ class Post:
     id: int
     author_id: int
     posted: datetime
-    path: Path
     url: str

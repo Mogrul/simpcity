@@ -1,13 +1,19 @@
 import asyncio
+import base64
 import logging
 from datetime import datetime
 from pathlib import Path
+from string import ascii_letters
+from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
+from tldextract import tldextract
 
+from simpcity.core.hashing import Hashing
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.models import Creator, Author, Post
+from simpcity.supported.goonbox import GoonBox
 
 
 class SimpCity:
@@ -15,17 +21,30 @@ class SimpCity:
             self,
             tasks: Tasks,
             network: Network,
+            hashing: Hashing,
             download_folder: Path,
             creators: set[Creator]
     ):
         self._logger = logging.getLogger("simpcity")
         self._tasks = tasks
         self._network = network
+        self._hashing = hashing
         self._download_folder = download_folder
         self._creators = creators
         self._lock = asyncio.Lock()
+        self._semaphore = asyncio.Semaphore(1)
 
         self._authors: dict[int, Author] = {}
+        self._trusted_name_domains: set[str] = {
+            "onlyfans.com",
+            "fansly.com",
+            "patreon.com"
+        }
+        self._supported_domains = {
+            "goonbox": GoonBox,
+            "cuckcapital": GoonBox,
+        }
+        self._running_domains = {}
 
     async def run(self) -> None:
         """
@@ -44,30 +63,87 @@ class SimpCity:
         :param creator: The creator to download.
         :return:
         """
-        page = await self._network.get_page(creator.url)
+        async with self._semaphore:
+            page = await self._network.get_page(creator.url)
 
-        if page is None:
-            return
+            if page is None:
+                await asyncio.sleep(5)
+                return
 
-        # get max page num
-        if (
-                not (main_nav := page.select_one("ul.pageNav-main"))
-            or not (navs := main_nav.select("li.pageNav-page"))
-        ):
-            self._logger.error("OH NO 1")
-            max_page_num = 1
-
-        else:
-            try:
-                max_page_num = int(navs[-1].text)
-
-            except (AttributeError, IndexError):
-                self._logger.error("OH NO")
+            # get max page num
+            if (
+                    not (main_nav := page.select_one("ul.pageNav-main"))
+                or not (navs := main_nav.select("li.pageNav-page"))
+            ):
+                self._logger.error(f"Failed to get pageNav-main or pageNav-page from {creator.url}/page-1")
                 max_page_num = 1
 
-        posts = await self._parse_page(creator, page)
+            else:
+                try:
+                    max_page_num = int(navs[-1].text)
 
-    async def _parse_page(self, creator: Creator, page: BeautifulSoup) -> dict[Post, tuple[str, ...]] | None:
+                except (AttributeError, IndexError):
+                    self._logger.error(f"Failed to parse pageNav-page content to int from {creator.url}/page-1")
+                    max_page_num = 1
+
+            posts = await self._parse_page(page)
+
+            if not posts:
+                await asyncio.sleep(5)
+                return
+
+            # check if you can extract a better username from a trusted content website
+            # onlyfans, fansly, ect
+            changed = False
+            for post, urls in posts.items():
+                for url in urls:
+                    parsed = urlparse(url)
+
+                    if parsed.netloc in self._trusted_name_domains:
+                        parsed = urlparse(url)
+                        slug = parsed.path.split("/")[1]
+
+                        self._logger.debug(f"Changed creator username from {creator.name} to {slug.title()}")
+
+                        creator = Creator(
+                            id=creator.id,
+                            name=slug.title(),
+                            path=creator.path.parent / slug.title(),
+                            url=creator.url,
+                            content_url=url
+                        )
+
+                        changed = True
+                        break
+
+                if changed:
+                    break
+
+            self._logger.info(f"Found {len(posts)} posts for {creator.name}: {creator.url}/page-1")
+
+            await self._tasks.execute(self._add_posts(creator, posts))
+
+            await asyncio.sleep(5)
+
+            if max_page_num == 1:
+                return
+
+            for page_num in range(2, max_page_num + 1):
+                page_url = creator.url + f"/page-{page_num}"
+
+                if (
+                        not (page := await self._network.get_page(page_url))
+                    or not (posts := await self._parse_page(page))
+                ):
+                    await asyncio.sleep(5)
+                    continue
+
+                self._logger.info(f"Found {len(posts)} posts for {creator.name}: {page_url}")
+
+                await self._tasks.execute(self._add_posts(creator, posts))
+                await asyncio.sleep(5)
+
+    async def _parse_page(self, page: BeautifulSoup) -> dict[Post, tuple[str, ...]] | None:
         post_items = page.select("article.message--post")
 
         if not post_items:
@@ -129,15 +205,11 @@ class SimpCity:
             except (AttributeError, ValueError):
                 continue
 
-            post_path = creator.path / posted.strftime("%Y/%m - %B")
-            post_url = f"https://simpcity.cr/posts/{post_id}"
-
             post = Post(
                 id=post_id,
                 author_id=author_id,
                 posted=posted,
-                path=post_path,
-                url=post_url,
+                url=f"https://simpcity.cr/posts/{post_id}",
             )
 
             # get external urls
@@ -148,6 +220,14 @@ class SimpCity:
 
                 if not href or not isinstance(href, str):
                     continue
+
+                if "/redirect/" in href:
+                    params = parse_qs(urlparse(href).query)
+                    encoded = params.get("to", [None])[0]
+
+                    if encoded:
+                        encoded += "=" * (-len(encoded) % 4)
+                        href = base64.urlsafe_b64decode(encoded).decode("utf-8")
 
                 if (
                         "https://goonbox.cr/" in href
@@ -160,6 +240,10 @@ class SimpCity:
 
                 urls.add(href)
 
+            for iframe in post_item.select("iframe.saint-iframe"):
+                if (src := iframe.get("src")) and isinstance(src, str):
+                    urls.add(src)
+
             if not urls:
                 continue
 
@@ -170,5 +254,26 @@ class SimpCity:
             return None
 
         else:
-            self._logger.info(posts)
             return posts
+
+    async def _add_posts(self, creator: Creator, posts: dict[Post, tuple[str, ...]]) -> None:
+        for post, urls in posts.items():
+            for url in urls:
+                extracted = tldextract.extract(url)
+                cls = self._supported_domains.get(extracted.domain)
+
+                if not cls:
+                    continue
+
+                async with self._lock:
+                    domain = self._running_domains.get(cls)
+
+                    if not domain:
+                        domain = cls(
+                            network=self._network,
+                            tasks=self._tasks,
+                            hashing=self._hashing,
+                        )
+                        self._running_domains[cls] = domain
+
+                    await domain.add_url(creator, post, url)
