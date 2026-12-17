@@ -9,7 +9,12 @@ authors = [
 requires-python = ">=3.15"
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
 license-files = ["LICENSE.md"]
-dependencies = []
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "beautifulsoup4>=4.15.0",
+    "httpx>=0.29.0",
+    "tldextract>=5.4.0",
+]
 
 [project.scripts]
 simpcity = "simpcity:main"
