@@ -34,6 +34,18 @@ def _get_args() -> argparse.Namespace:
         default=Path("cookies.txt"),
         help="cookies file"
     )
+    parser.add_argument(
+        "--ffmpeg-file",
+        metavar="PATH",
+        type=Path,
+        help="ffmpeg executable file"
+    )
+    parser.add_argument(
+        "--ffprobe-file",
+        metavar="PATH",
+        type=Path,
+        help="ffprobe executable file"
+    )
 
     return parser.parse_args()
 
@@ -44,19 +56,34 @@ class Args:
         self.debug: bool = args.debug
         self.download_folder: Path = args.download_folder
         self.cookies_file: Path = args.cookies_file
+        self.ffmpeg_file: Path | None = args.ffmpeg_file
+        self.ffprobe_file: Path | None = args.ffprobe_file
         self.creators = self._parse_thread_urls(args.urls)
 
         self._verify()
 
     def _verify(self) -> None:
+        fail = False
+
         if not self.cookies_file.is_file():
             print(f"--cookies-file {self.cookies_file} does not exist")
-            sys.exit(1)
+            fail = True
 
         self.download_folder.mkdir(parents=True, exist_ok=True)
 
         if not self.download_folder.is_dir():
             print(f"--download-folder {self.download_folder} isn't a folder")
+            fail = True
+
+        if self.ffmpeg_file and not self.ffmpeg_file.is_file():
+            print(f"--ffmpeg-file {self.ffmpeg_file} doesn't exist")
+            fail = True
+
+        if self.ffprobe_file and not self.ffprobe_file.is_file():
+            print(f"--ffprobe-file {self.ffprobe_file} doesn't exist")
+            fail = True
+
+        if fail:
             sys.exit(1)
 
     def _parse_thread_urls(self, urls: list[str]) -> set[Creator]:

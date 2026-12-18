@@ -13,7 +13,10 @@ async def main() -> None:
     configure_logger(args.debug)
     tasks = Tasks()
     network = Network(args.cookies_file)
-    hashing = Hashing()
+    hashing = Hashing(
+        ffmpeg_file=args.ffmpeg_file,
+        ffprobe_file=args.ffprobe_file,
+    )
     simpcity = SimpCity(
         tasks=tasks,
         network=network,
