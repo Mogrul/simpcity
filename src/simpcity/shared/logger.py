@@ -44,7 +44,7 @@ class CustomFormatter(logging.Formatter):
         return (
             f"{self.GREY}{timestamp}{self.RESET}{seperator}"
             f"{level}{seperator}"
-            f"{color}{name}{self.RESET}{seperator}{message}"
+            f"{color}{name:<8}{self.RESET}{seperator}{message}"
         )
 
 class FileFormatter(logging.Formatter):

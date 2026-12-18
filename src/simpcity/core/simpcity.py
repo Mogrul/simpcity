@@ -3,13 +3,12 @@ import base64
 import logging
 from datetime import datetime
 from pathlib import Path
-from string import ascii_letters
+from random import randint
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
 from tldextract import tldextract
 
-from simpcity.core.hashing import Hashing
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.models import Creator, Author, Post
@@ -21,14 +20,12 @@ class SimpCity:
             self,
             tasks: Tasks,
             network: Network,
-            hashing: Hashing,
             download_folder: Path,
             creators: set[Creator]
     ):
         self._logger = logging.getLogger("simpcity")
         self._tasks = tasks
         self._network = network
-        self._hashing = hashing
         self._download_folder = download_folder
         self._creators = creators
         self._lock = asyncio.Lock()
@@ -63,11 +60,14 @@ class SimpCity:
         :param creator: The creator to download.
         :return:
         """
+        async def sleep() -> None:
+            await asyncio.sleep(randint(5, 10))
+
         async with self._semaphore:
             page = await self._network.get_page(creator.url)
 
             if page is None:
-                await asyncio.sleep(5)
+                await sleep()
                 return
 
             # get max page num
@@ -89,7 +89,7 @@ class SimpCity:
             posts = await self._parse_page(page)
 
             if not posts:
-                await asyncio.sleep(5)
+                await sleep()
                 return
 
             # check if you can extract a better username from a trusted content website
@@ -123,7 +123,7 @@ class SimpCity:
 
             await self._tasks.execute(self._add_posts(creator, posts))
 
-            await asyncio.sleep(5)
+            await sleep()
 
             if max_page_num == 1:
                 return
@@ -135,13 +135,13 @@ class SimpCity:
                         not (page := await self._network.get_page(page_url))
                     or not (posts := await self._parse_page(page))
                 ):
-                    await asyncio.sleep(5)
+                    await sleep()
                     continue
 
                 self._logger.info(f"Found {len(posts)} posts for {creator.name}: {page_url}")
 
                 await self._tasks.execute(self._add_posts(creator, posts))
-                await asyncio.sleep(5)
+                await sleep()
 
     async def _parse_page(self, page: BeautifulSoup) -> dict[Post, tuple[str, ...]] | None:
         post_items = page.select("article.message--post")
@@ -258,6 +258,8 @@ class SimpCity:
 
     async def _add_posts(self, creator: Creator, posts: dict[Post, tuple[str, ...]]) -> None:
         for post, urls in posts.items():
+            post_path = creator.path / post.posted.strftime("%Y/%m - %B")
+
             for url in urls:
                 extracted = tldextract.extract(url)
                 cls = self._supported_domains.get(extracted.domain)
@@ -272,8 +274,7 @@ class SimpCity:
                         domain = cls(
                             network=self._network,
                             tasks=self._tasks,
-                            hashing=self._hashing,
                         )
                         self._running_domains[cls] = domain
 
-                    await domain.add_url(creator, post, url)
+                    await domain.add_url(creator, post, post_path, url)

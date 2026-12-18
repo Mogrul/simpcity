@@ -17,6 +17,9 @@ class Network:
         self._client = httpx.AsyncClient(
             follow_redirects=True,
             cookies=self._get_cookies(),
+            headers={
+                "User-Agent": "Mozilla/5.0"
+            }
         )
 
     def _get_cookies(self) -> MozillaCookieJar:
@@ -107,6 +110,25 @@ class Network:
         except JSONDecodeError as e:
             self._logger.error(f"Exception in GET request: {e}")
             return None
+
+    async def post_json(self, url: str, **kwargs) -> dict | None:
+        """
+        A POST request to retrieve a JSON object.
+
+        :param url: The URL to POST.
+        :param kwargs: Args to pass to the httpx POST request.
+        :return:
+        """
+        response = await self.post(url, **kwargs)
+
+        if not response:
+            return None
+
+        try:
+            return response.json()
+
+        except JSONDecodeError as e:
+            self._logger.error(f"Exception in POST request: {e}")
 
     async def download(
             self,

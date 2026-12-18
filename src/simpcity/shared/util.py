@@ -3,18 +3,21 @@ from datetime import datetime
 from pathlib import Path
 
 
-def get_file_id(name: str, album_index: int) -> str:
-    name = f"{name}_{album_index}" if album_index != 0 else name
+def get_file_id(original_filename: str, album_index: int) -> str:
+    original_filename = f"{original_filename}_{album_index}" if album_index > 0 else original_filename
+    return hashlib.blake2b(
+        original_filename.encode(),
+        digest_size=8,
+    ).hexdigest()
 
-    return hashlib.blake2b(name.encode(), digest_size=8).hexdigest()
 
 def get_file_path(
         file_id: str,
         suffix: str,
-        creator_path: Path,
         posted: datetime,
+        parent_folder: Path,
 ) -> Path:
-    return creator_path / posted.strftime("%Y/%m - %B") / (
+    return parent_folder / (
         posted.strftime("(%Y-%m-%d) ") +
         file_id +
         suffix

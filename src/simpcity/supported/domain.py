@@ -2,7 +2,6 @@ import asyncio
 import logging
 from pathlib import Path
 
-from simpcity.core.hashing import Hashing
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.models import Creator, Post
@@ -15,19 +14,18 @@ class Domain:
             name: str,
             network: Network,
             tasks: Tasks,
-            hashing: Hashing,
             threads: int = 5,
     ):
         self._logger = logging.getLogger(name)
+        self._semaphore = asyncio.Semaphore(threads)
         self._network = network
         self._tasks = tasks
-        self._hashing = hashing
-        self._semaphore = asyncio.Semaphore(threads)
 
     async def add_url(
             self,
             creator: Creator,
             post: Post,
+            post_path: Path,
             url: str,
     ) -> None:
         pass
@@ -36,6 +34,7 @@ class Domain:
             self,
             creator: Creator,
             post: Post,
+            post_path: Path,
             url: str,
             original_url: str | None = None,
             album_index: int = 0,
@@ -46,23 +45,19 @@ class Domain:
             self,
             creator: Creator,
             post: Post,
+            post_path: Path,
             url: str,
     ) -> None:
         pass
 
-    async def _handle_download_response(
+    def _log_download(
             self,
-            response: tuple | None,
             creator: Creator,
             post: Post,
             destination: Path,
-            url: str,
-            original_url: str,
+            time_taken: float | int,
+            downloaded_bytes: int,
     ) -> None:
-        if response is None:
-            return
-
-        time_taken, downloaded_bytes = response
         self._logger.info(
             f"{creator.name} | "
             f"{format_bytes(downloaded_bytes)} | "
@@ -70,5 +65,3 @@ class Domain:
             f"{destination.name} | "
             f"{post.url}"
         )
-
-        await self._hashing.check_for_duplicates(creator, destination)
