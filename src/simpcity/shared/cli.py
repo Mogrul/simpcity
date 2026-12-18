@@ -63,6 +63,11 @@ class Args:
         self._verify()
 
     def _verify(self) -> None:
+        """
+        Verifies that parsed arguments are valid.
+
+        :return:
+        """
         fail = False
 
         if not self.cookies_file.is_file():
@@ -87,6 +92,12 @@ class Args:
             sys.exit(1)
 
     def _parse_thread_urls(self, urls: list[str]) -> set[Creator]:
+        """
+        Extracts creator objects from their thread URLs
+
+        :param urls: Thread urls to extract the objects from.
+        :return:
+        """
         creators = set()
 
         for url in urls:

@@ -76,6 +76,12 @@ class FileFormatter(logging.Formatter):
         )
 
 def configure_logger(debug: bool = False) -> None:
+    """
+    Configures the root logger for all other loggers.
+
+    :param debug: Sets the logging level to DEBUG if true.
+    :return:
+    """
     root_logger = logging.getLogger()
     root_logger.setLevel(
         logging.DEBUG if debug else logging.INFO

@@ -28,6 +28,15 @@ class Domain:
             post_path: Path,
             url: str,
     ) -> None:
+        """
+        Adds a URL to the domain and attempts to download it.
+
+        :param creator: The creator the thread was made for.
+        :param post: The post belonging to the URL.
+        :param post_path: The path belonging to the post.
+        :param url: The URL from the post.
+        :return:
+        """
         pass
 
     async def _file(
@@ -39,6 +48,17 @@ class Domain:
             original_url: str | None = None,
             album_index: int = 0,
     ) -> None:
+        """
+        Handles individual files from the domain.
+
+        :param creator: The creator the thread was made for.
+        :param post: The post belonging to the URL.
+        :param post_path: The path belonging to the post.
+        :param url: The URL to download the file from.
+        :param original_url: The original URL from the post.
+        :param album_index: If in an album, the index of the file within it.
+        :return:
+        """
         pass
 
     async def _album(
@@ -48,6 +68,15 @@ class Domain:
             post_path: Path,
             url: str,
     ) -> None:
+        """
+        Handles albums from the domain.
+
+        :param creator: The creator the thread was made for.
+        :param post: The post belonging to the URL.
+        :param post_path: The path belonging to the post.
+        :param url: The URL to download the album from.
+        :return:
+        """
         pass
 
     def _log_download(
@@ -58,6 +87,16 @@ class Domain:
             time_taken: float | int,
             downloaded_bytes: int,
     ) -> None:
+        """
+        When a download completes successfully, logs a message to terminal.
+
+        :param creator: The creator the thread was made for.
+        :param post: The post belonging to the URL.
+        :param destination: The path belonging to the downloaded file.
+        :param time_taken: The time taken to download the file.
+        :param downloaded_bytes: The number of bytes downloaded.
+        :return:
+        """
         self._logger.info(
             f"{creator.name} | "
             f"{format_bytes(downloaded_bytes)} | "

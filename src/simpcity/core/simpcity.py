@@ -146,6 +146,12 @@ class SimpCity:
                 await sleep()
 
     async def _parse_page(self, page: BeautifulSoup) -> dict[Post, tuple[str, ...]] | None:
+        """
+        Retrieves all posts within a page.
+
+        :param page: The page to retrieve posts from.
+        :return:
+        """
         post_items = page.select("article.message--post")
 
         if not post_items:
@@ -259,6 +265,13 @@ class SimpCity:
             return posts
 
     async def _add_posts(self, creator: Creator, posts: dict[Post, tuple[str, ...]]) -> None:
+        """
+        Gets all the URLs in all posts and attempts to pass them to a supported domain.
+
+        :param creator: The creator the thread was made for.
+        :param posts: The posts in the retrieved page of the creator.
+        :return:
+        """
         for post, urls in posts.items():
             post_path = creator.path / post.posted.strftime("%Y/%m - %B")
 
