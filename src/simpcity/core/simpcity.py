@@ -13,6 +13,7 @@ from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.models import Creator, Author, Post
 from simpcity.supported.goonbox import GoonBox
+from simpcity.supported.turbo import Turbo
 
 
 class SimpCity:
@@ -40,6 +41,7 @@ class SimpCity:
         self._supported_domains = {
             "goonbox": GoonBox,
             "cuckcapital": GoonBox,
+            "turbo": Turbo,
         }
         self._running_domains = {}
 
