@@ -1,6 +1,7 @@
 import asyncio
 
 from simpcity.core.database import Database
+from simpcity.core.hashing import Hashing
 from simpcity.core.network import Network
 from simpcity.core.simpcity import SimpCity
 from simpcity.core.tasks import Tasks
@@ -22,6 +23,10 @@ async def main() -> None:
         database=database,
         creators=args.creators,
     )
+    hashing = Hashing(
+        ffmpeg_file=args.ffmpeg_file,
+        ffprobe_file=args.ffprobe_file,
+    )
 
     try:
         await database.connect()
@@ -31,6 +36,9 @@ async def main() -> None:
     finally:
         await network.close()
         await database.close()
+
+    for creator in args.creators:
+        hashing.scan_creator(creator)
 
 if __name__ == "__main__":
     try:

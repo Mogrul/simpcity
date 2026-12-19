@@ -49,7 +49,7 @@ def format_bytes(size: int | float) -> str:
     """
     for unit in ("B", "KB", "MB", "GB", "TB"):
         if size < 1024:
-            return f"{size:<7.2f} {unit}"
+            return f"{size:.2f} {unit}"
 
         size /= 1024
 
@@ -64,10 +64,10 @@ def format_duration(seconds: float | int) -> str:
     :return:
     """
     if seconds < 1:
-        return f"{seconds * 1000:<4.0f} ms"
+        return f"{seconds * 1000:.0f} ms"
 
     if seconds < 60:
-        return f"{seconds:<5.2f}s"
+        return f"{seconds:.2f}s"
 
     minutes, seconds = divmod(seconds, 60)
 
