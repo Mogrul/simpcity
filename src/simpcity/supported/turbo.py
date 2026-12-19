@@ -10,7 +10,7 @@ class Turbo(Domain):
     def __init__(self, **kwargs):
         super().__init__(**kwargs, name="turbo")
 
-    async def add_url(
+    async def _add_url(
             self,
             creator: Creator,
             post: Post,
@@ -72,4 +72,12 @@ class Turbo(Domain):
             file_path,
             time_taken,
             downloaded_bytes,
+        )
+        await self._on_file_complete(
+            file_id,
+            post.id,
+            download_url=url,
+            original_url=original_url,
+            downloaded_bytes=downloaded_bytes,
+            time_taken=time_taken,
         )

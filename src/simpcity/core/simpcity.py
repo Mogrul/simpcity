@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from bs4 import BeautifulSoup
 from tldextract import tldextract
 
+from simpcity.core.database import Database
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
 from simpcity.shared.models import Creator, Author, Post
@@ -22,17 +23,18 @@ class SimpCity:
             tasks: Tasks,
             network: Network,
             download_folder: Path,
+            database: Database,
             creators: set[Creator]
     ):
         self._logger = logging.getLogger("simpcity")
         self._tasks = tasks
         self._network = network
         self._download_folder = download_folder
+        self._database = database
         self._creators = creators
         self._lock = asyncio.Lock()
         self._semaphore = asyncio.Semaphore(1)
 
-        self._authors: dict[int, Author] = {}
         self._trusted_name_domains: set[str] = {
             "onlyfans.com",
             "fansly.com",
@@ -65,6 +67,8 @@ class SimpCity:
         async def sleep() -> None:
             await asyncio.sleep(randint(5, 10))
 
+        await self._database.add_creator(creator)
+
         async with self._semaphore:
             page = await self._network.get_page(creator.url)
 
@@ -88,7 +92,7 @@ class SimpCity:
                     self._logger.error(f"Failed to parse pageNav-page content to int from {creator.url}/page-1")
                     max_page_num = 1
 
-            posts = await self._parse_page(page)
+            posts = await self._parse_page(creator, page)
 
             if not posts:
                 await sleep()
@@ -135,7 +139,7 @@ class SimpCity:
 
                 if (
                         not (page := await self._network.get_page(page_url))
-                    or not (posts := await self._parse_page(page))
+                    or not (posts := await self._parse_page(creator, page))
                 ):
                     await sleep()
                     continue
@@ -145,7 +149,11 @@ class SimpCity:
                 await self._tasks.execute(self._add_posts(creator, posts))
                 await sleep()
 
-    async def _parse_page(self, page: BeautifulSoup) -> dict[Post, tuple[str, ...]] | None:
+    async def _parse_page(
+            self,
+            creator: Creator,
+            page: BeautifulSoup
+    ) -> dict[Post, tuple[str, ...]] | None:
         """
         Retrieves all posts within a page.
 
@@ -183,9 +191,7 @@ class SimpCity:
                 url=author_url,
             )
 
-            async with self._lock:
-                if author_id not in self._authors:
-                    self._authors[author_id] = author
+            await self._database.add_author(author)
 
             # Get post details
             if (
@@ -215,10 +221,12 @@ class SimpCity:
 
             post = Post(
                 id=post_id,
-                author_id=author_id,
+                author=author,
                 posted=posted,
                 url=f"https://simpcity.cr/posts/{post_id}",
             )
+
+            await self._database.add_post(post, creator.id)
 
             # get external urls
             urls = set()
@@ -246,11 +254,13 @@ class SimpCity:
                 ):
                     href = src.replace(".md", "")
 
-                urls.add(href)
+                if not await self._database.is_downloaded_url(href):
+                    urls.add(href)
 
             for iframe in post_item.select("iframe.saint-iframe"):
                 if (src := iframe.get("src")) and isinstance(src, str):
-                    urls.add(src)
+                    if not await self._database.is_downloaded_url(src):
+                        urls.add(src)
 
             if not urls:
                 continue
@@ -289,6 +299,7 @@ class SimpCity:
                         domain = cls(
                             network=self._network,
                             tasks=self._tasks,
+                            database=self._database,
                         )
                         self._running_domains[cls] = domain
 

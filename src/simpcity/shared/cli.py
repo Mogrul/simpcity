@@ -46,6 +46,13 @@ def _get_args() -> argparse.Namespace:
         type=Path,
         help="ffprobe executable file"
     )
+    parser.add_argument(
+        "--database-file",
+        metavar="PATH",
+        type=Path,
+        default=Path("simpcity.db"),
+        help="Path to the database file"
+    )
 
     return parser.parse_args()
 
@@ -58,6 +65,7 @@ class Args:
         self.cookies_file: Path = args.cookies_file
         self.ffmpeg_file: Path | None = args.ffmpeg_file
         self.ffprobe_file: Path | None = args.ffprobe_file
+        self.database_file: Path = args.database_file
         self.creators = self._parse_thread_urls(args.urls)
 
         self._verify()

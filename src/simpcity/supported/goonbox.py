@@ -16,7 +16,7 @@ class GoonBox(Domain):
             "Referer": "https://goonbox.cr/",
         }
 
-    async def add_url(
+    async def _add_url(
             self,
             creator: Creator,
             post: Post,
@@ -74,6 +74,14 @@ class GoonBox(Domain):
             destination=file_path,
             time_taken=time_taken,
             downloaded_bytes=downloaded_bytes,
+        )
+        await self._on_file_complete(
+            file_id,
+            post.id,
+            download_url=url,
+            original_url=original_url,
+            downloaded_bytes=downloaded_bytes,
+            time_taken=time_taken,
         )
 
     async def _album(

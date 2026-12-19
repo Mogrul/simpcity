@@ -1,5 +1,5 @@
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -77,3 +77,10 @@ def format_duration(seconds: float | int) -> str:
     hours, minutes = divmod(minutes, 60)
 
     return f"{int(hours)}h {int(minutes)}m {seconds:.0f}s"
+
+def get_time_iso() -> str:
+    """
+    Retrieves the current time in ISO format.
+    :return:
+    """
+    return datetime.now(tz=timezone.utc).isoformat()

@@ -2,9 +2,10 @@ import asyncio
 import logging
 from pathlib import Path
 
+from simpcity.core.database import Database
 from simpcity.core.network import Network
 from simpcity.core.tasks import Tasks
-from simpcity.shared.models import Creator, Post
+from simpcity.shared.models import Creator, Post, Download
 from simpcity.shared.util import format_bytes, format_duration
 
 
@@ -14,12 +15,14 @@ class Domain:
             name: str,
             network: Network,
             tasks: Tasks,
+            database: Database,
             threads: int = 5,
     ):
         self._logger = logging.getLogger(name)
         self._semaphore = asyncio.Semaphore(threads)
         self._network = network
         self._tasks = tasks
+        self._database = database
 
     async def add_url(
             self,
@@ -33,6 +36,27 @@ class Domain:
 
         :param creator: The creator the thread was made for.
         :param post: The post belonging to the URL.
+        :param post_path: The path belonging to the post.
+        :param url: The URL from the post.
+        :return:
+        """
+        if await self._database.is_downloaded_url(url):
+            return
+
+        await self._add_url(creator, post, post_path, url)
+
+    async def _add_url(
+            self,
+            creator: Creator,
+            post: Post,
+            post_path: Path,
+            url: str,
+    ) -> None:
+        """
+        Called after domain parent verifies the URL is valid.
+
+        :param creator: The creator the thread was made for.
+        :param post: THe post belonging to the URL.
         :param post_path: The path belonging to the post.
         :param url: The URL from the post.
         :return:
@@ -104,3 +128,22 @@ class Domain:
             f"{destination.name} | "
             f"{post.url}"
         )
+
+    async def _on_file_complete(
+            self,
+            file_id: str,
+            post_id: int,
+            download_url: str,
+            original_url: str | None,
+            downloaded_bytes: int,
+            time_taken: float | int,
+    ) -> None:
+        download = Download(
+            id=file_id,
+            post_id=post_id,
+            download_url=download_url,
+            original_url=original_url,
+            downloaded_bytes=downloaded_bytes,
+            time_taken=time_taken,
+        )
+        await self._database.add_download(download)
