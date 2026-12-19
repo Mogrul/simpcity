@@ -1,11 +1,23 @@
 # SimpCity Downloader
 
-A Python-based tool that automatically downloads content from SimpCity threads. Simply provide a thread URL, and the downloader will visit every page, extracting and downloading supported content from each post.
+A python-based multi-threaded tool that automatically downloads content from SimpCity threads. Provide urls to threads and the downloader will visit every page, extract posts and download content from supported domains.
 
 > [!CAUTION]
 > **Use at your own risk.**
 >
 > Using automated downloading tools may violate SimpCity's Terms of Service. Your account may be subject to rate limiting, suspension, or a permanent ban if such activity is detected.
+
+## Supported Download Domains
+
+The downloader currently supports extracting and downloading content from the following domains:
+
+| Domain | Status |
+|---|---|
+| [bunkr.cr](https://bunkr.cr) | ✅ Supported |
+| [goonbox.cr](https://goonbox.cr) | ✅ Supported |
+| [turbo.cr](https://turbo.cr) | ✅ Supported |
+
+*Support for additional domains may be introduced in future releases.*
 
 ## Requirements
 
@@ -35,6 +47,7 @@ git clone https://github.com/Mogrul/simpcity
 2. Click the green **Code** button.
 3. Select **Download ZIP**.
 4. Extract the downloaded archive to your preferred directory.
+
 
 ## Setup & Usage
 
@@ -94,10 +107,10 @@ The downloader supports several optional command-line arguments to customise its
 
 | Argument | Default | Description |
 |---|---|---|
-| `--debug` | `False` | Enables debug logging for troubleshooting. |
-| `--creator-metadata` | `False` | Saves creator and download metadata, including information about files, posts, and authors, to a database in the creator's download directory. |
-| `--download-dir` | `Downloads/simpcity` | Specifies the directory where downloaded content will be saved. |
-| `--cookies-file` | `./cookies.txt` | Specifies the path to the Netscape-format cookies file. |
+| --debug | False | Enable debug logging for troubleshooting. |
+| --download-folder | `Downloads/SimpCity` | Specifies the folder where the downloaded content will be saved. |
+| --cookies-file | `cookies.txt` | Specifies where the cookies file is located. |
+| --database-file | `simpcity.db` | Specifies where the database file is located. |
 
 ### Examples
 
@@ -110,13 +123,7 @@ uv run python -m simpcity https://example/thread --debug
 **Specify a custom download directory:**
 
 ```bash
-uv run python -m simpcity https://example/thread --download-dir ./my-downloads
-```
-
-**Enable creator metadata:**
-
-```bash
-uv run python -m simpcity https://example/thread --creator-metadata
+uv run python -m simpcity https://example/thread --download-folder ./my-downloads
 ```
 
 **Use a custom cookies file:**
@@ -125,13 +132,61 @@ uv run python -m simpcity https://example/thread --creator-metadata
 uv run python -m simpcity https://example/thread --cookies-file ./session/cookies.txt
 ```
 
----
+## Download Directory Structure
 
-## Project Information
+Downloaded content is automatically organised into a directory structure based on the creator and the date of the original post.
 
-- **Repository:** [github.com/Mogrul/simpcity](https://github.com/Mogrul/simpcity)
-- **Package manager:** [uv](https://docs.astral.sh/uv/)
-- **Language:** Python
+The destination path follows this format:
+
+```text
+download_folder/
+└── creator/
+    └── post_year/
+        └── post_month/
+            └── (post_year post_month post_day) file_id.file_suffix
+```
+
+### Example
+
+For a post created by `ExampleCreator` on 19 December 2026:
+
+```text
+Downloads/SimpCity/
+└── ExampleCreator/
+    └── 2026/
+        └── 12 - December/
+            ├── (2026 12 19) 123456.jpg
+            ├── (2026 12 19) 123457.mp4
+            └── (2026 12 19) 123458.png
+```
+
+### Path components
+
+| Component | Description |
+|---|---|
+| `download_folder` | Root download directory specified by `--download-folder`. |
+| `creator` | Creator associated with the original thread post. |
+| `post_year` | Year the post was published. |
+| `post_month` | Month the post was published, zero-padded with month name. |
+| `post_year post_month post_day` | Original post date, formatted as `YYYY MM DD`. |
+| `file_id` | Unique identifier associated with the downloaded file. |
+| `file_suffix` | Original file extension. |
+
+This structure keeps downloaded content grouped by creator and chronologically organised, making it easier to browse and manage downloaded files.
+
+### Creator Identification
+
+The downloader will attempt to identify a more suitable creator username by inspecting links found in posts on the first page of the thread.
+
+Where available, it will extract the creator's username from supported platforms, including:
+
+- OnlyFans
+- Fansly
+- Patreon
+
+This helps ensure that downloaded content is organised under the creator's actual platform username rather than a potentially generic or unrelated SimpCity username.
+
+If a suitable username cannot be identified, the downloader will fall back to the available thread or creator information.
 
 ## License
 
@@ -142,4 +197,3 @@ You are free to use, modify, and redistribute this software
 for non-commercial purposes.
 
 Commercial use is strictly prohibited.
-

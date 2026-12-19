@@ -1,37 +1,36 @@
 import asyncio
 
-from simpcity.core.duplicates import Duplicates
-from simpcity.core.events import Events
+from simpcity.core.database import Database
 from simpcity.core.network import Network
-from simpcity.core.simpcity import Simpcity
+from simpcity.core.simpcity import SimpCity
 from simpcity.core.tasks import Tasks
-from simpcity.shared.config import Config
+from simpcity.shared.cli import Args
 from simpcity.shared.logger import configure_logger
 
 
 async def main() -> None:
-    config = Config()
-    configure_logger(config.debug)
-    network = Network()
-    events = Events()
+    args = Args()
+    configure_logger(args.debug)
+
     tasks = Tasks()
-    simpcity = Simpcity()
+    database = Database(args.database_file, args.download_folder)
+    network = Network(args.cookies_file)
+    simpcity = SimpCity(
+        tasks=tasks,
+        network=network,
+        download_folder=args.download_folder,
+        database=database,
+        creators=args.creators,
+    )
 
     try:
+        await database.connect()
         await simpcity.run()
         await tasks.wait()
 
-        for creator, metadata in simpcity.creators:
-            duplicates = Duplicates(creator, metadata)
-            await duplicates.search()
-
-        await tasks.wait()
-
     finally:
-        for obj in simpcity.metadata_objs.values():
-            await obj.close()
-
         await network.close()
+        await database.close()
 
 if __name__ == "__main__":
     try:

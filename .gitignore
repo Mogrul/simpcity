@@ -12,3 +12,5 @@ wheels/
 .idea
 logs
 cookies.txt
+data
+simpcity.db

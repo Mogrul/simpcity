@@ -44,7 +44,7 @@ class CustomFormatter(logging.Formatter):
         return (
             f"{self.GREY}{timestamp}{self.RESET}{seperator}"
             f"{level}{seperator}"
-            f"{color}{name:<15}{self.RESET}{seperator}{message}"
+            f"{color}{name:<8}{self.RESET}{seperator}{message}"
         )
 
 class FileFormatter(logging.Formatter):
@@ -59,7 +59,7 @@ class FileFormatter(logging.Formatter):
             record.created
         ).strftime("%Y-%m-%d %H:%M:%S")
 
-        level = f"{record.levelname:<8}"
+        level = f"{record.levelname}"
         name = record.name.upper()
 
         message = record.getMessage()
@@ -72,10 +72,16 @@ class FileFormatter(logging.Formatter):
         return (
             f"{timestamp}{seperator}"
             f"{level}{seperator}"
-            f"{name:<10}{seperator}{message}"
+            f"{name}{seperator}{message}"
         )
 
 def configure_logger(debug: bool = False) -> None:
+    """
+    Configures the root logger for all other loggers.
+
+    :param debug: Sets the logging level to DEBUG if true.
+    :return:
+    """
     root_logger = logging.getLogger()
     root_logger.setLevel(
         logging.DEBUG if debug else logging.INFO
