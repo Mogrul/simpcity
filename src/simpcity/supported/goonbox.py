@@ -8,7 +8,7 @@ from simpcity.supported.domain import Domain
 
 class GoonBox(Domain):
     def __init__(self, **kwargs):
-        super().__init__(**kwargs, name="goonbox")
+        super().__init__(**kwargs, name="goonbox", threads=10)
 
         self._api_url = "https://goonbox.cr/api"
         self._headers = {
@@ -100,18 +100,17 @@ class GoonBox(Domain):
                 headers=self._headers,
             )
 
-        if not isinstance(response, dict):
-            return
+            if not isinstance(response, dict):
+                return
 
-        pagination = response.get("pagination", {})
-        last_page = pagination.get("last_page", 1)
-        images = response.get("images", [])
+            pagination = response.get("pagination", {})
+            last_page = pagination.get("last_page", 1)
+            images = response.get("images", [])
 
-        if not isinstance(images, list):
-            return
+            if not isinstance(images, list):
+                return
 
-        for page_num in range(2, last_page + 1):
-            async with self._semaphore:
+            for page_num in range(2, last_page + 1):
                 response = await self._network.get_json(
                     url=self._api_url + f"/albums/{album_id}",
                     params={
@@ -120,26 +119,26 @@ class GoonBox(Domain):
                     headers=self._headers,
                 )
 
-            if not isinstance(response, dict):
-                return
+                if not isinstance(response, dict):
+                    return
 
-            images.extend(response.get("images", []))
+                images.extend(response.get("images", []))
 
-        for album_index, image in enumerate(images):
-            if (
-                    not (image_url := image.get("original_url"))
-                or not isinstance(image_url, str)
-            ):
-                continue
+            for album_index, image in enumerate(images):
+                if (
+                        not (image_url := image.get("original_url"))
+                    or not isinstance(image_url, str)
+                ):
+                    continue
 
-            await self._tasks.execute(self._file(
-                creator,
-                post,
-                post_path,
-                url=image_url,
-                original_url=url,
-                album_index=album_index,
-            ))
+                await self._tasks.execute(self._file(
+                    creator,
+                    post,
+                    post_path,
+                    url=image_url,
+                    original_url=url,
+                    album_index=album_index,
+                ))
 
     async def _signed_file(
             self,
@@ -158,19 +157,19 @@ class GoonBox(Domain):
                 headers=self._headers,
             )
 
-        if not response:
-            return
+            if not response:
+                return
 
-        image = response.get("image", {})
-        image_url = image.get("original_url")
+            image = response.get("image", {})
+            image_url = image.get("original_url")
 
-        if not isinstance(image_url, str):
-            return
+            if not isinstance(image_url, str):
+                return
 
-        await self._tasks.execute(self._file(
-            creator,
-            post,
-            post_path,
-            url=image_url,
-            original_url=original_url,
-        ))
+            await self._tasks.execute(self._file(
+                creator,
+                post,
+                post_path,
+                url=image_url,
+                original_url=original_url,
+            ))
