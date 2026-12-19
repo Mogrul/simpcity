@@ -23,6 +23,10 @@ class Network:
         )
 
     def _get_cookies(self) -> MozillaCookieJar:
+        """
+        Adds all the cookies in the cookies file to the network client.
+        :return:
+        """
         jar = MozillaCookieJar()
         jar.load(self._cookies_file.as_posix(), ignore_discard=True, ignore_expires=True)
         return jar

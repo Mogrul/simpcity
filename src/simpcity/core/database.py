@@ -26,12 +26,20 @@ class Database:
 
     @property
     def connection(self) -> aiosqlite.Connection:
+        """
+        Retrieves a connection to the database
+        :return:
+        """
         if self._connection is None:
             raise RuntimeError("Database not connected")
 
         return self._connection
 
     async def connect(self) -> None:
+        """
+        Connects to the database.
+        :return:
+        """
         if self._connection:
             return
 
@@ -46,9 +54,17 @@ class Database:
         await self._load_cache()
 
     async def close(self) -> None:
+        """
+        Closes the connection to the database
+        :return:
+        """
         await self.connection.close()
 
     async def _add_tables(self) -> None:
+        """
+        Adds the default tables to the database.
+        :return:
+        """
         script = """
             CREATE TABLE IF NOT EXISTS creators (
                 id INTEGER PRIMARY KEY,
@@ -91,6 +107,10 @@ class Database:
         await self.connection.executescript(script)
 
     async def _load_cache(self) -> None:
+        """
+        Loads all values from the database into the cache of the database object.
+        :return:
+        """
         async def get_rows(table: str) -> Iterable[aiosqlite.Row]:
             async with self._lock:
                 cursor = await self.connection.execute(f"SELECT * FROM {table}")
@@ -146,6 +166,12 @@ class Database:
         )
 
     async def add_creator(self, creator: Creator) -> None:
+        """
+        Adds a creator to the database.
+
+        :param creator: The creator to add.
+        :return:
+        """
         query = """
             INSERT INTO creators (
                 id,
@@ -173,6 +199,12 @@ class Database:
             self._creators[creator.id] = creator
 
     async def add_author(self, author: Author) -> None:
+        """
+        Adds an author to the database.
+
+        :param author: The author to add.
+        :return:
+        """
         query = """
             INSERT INTO authors (
                 id,
@@ -197,6 +229,13 @@ class Database:
             self._authors[author.id] = author
 
     async def add_post(self, post: Post, creator_id: int) -> None:
+        """
+        Adds a post to the database.
+
+        :param post: The post to add.
+        :param creator_id: The creator belonging to the thread where the post is.
+        :return:
+        """
         query = """
             INSERT INTO posts (
                 id,
@@ -227,6 +266,12 @@ class Database:
             self._posts[post.id] = post
 
     async def add_download(self, download: Download) -> None:
+        """
+        Adds a download to the database.
+
+        :param download: The download to add.
+        :return:
+        """
         query = """
             INSERT INTO downloads (
                 id,
@@ -266,5 +311,11 @@ class Database:
                 self._downloaded_urls.add(download.download_url)
 
     async def is_downloaded_url(self, url: str) -> bool:
+        """
+        Checks if a URL is already in the downloads database.
+
+        :param url: The URL to check.
+        :return:
+        """
         async with self._lock:
             return url in self._downloaded_urls

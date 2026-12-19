@@ -138,6 +138,17 @@ class Domain:
             downloaded_bytes: int,
             time_taken: float | int,
     ) -> None:
+        """
+        Adds a completed file to the database.
+
+        :param file_id: The ID of the file.
+        :param post_id: The ID of the post.
+        :param download_url: The URL used to download the file.
+        :param original_url: The original URL of the file.
+        :param downloaded_bytes: The number of bytes downloaded to the file.
+        :param time_taken: The time taken to download the file.
+        :return:
+        """
         download = Download(
             id=file_id,
             post_id=post_id,

@@ -35,6 +35,9 @@ class Post:
 
 @dataclass(frozen=True)
 class Download:
+    """
+    A complete download from a post URL.
+    """
     id: str
     post_id: int
     download_url: str
